@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>에코팜 - 스마트팜 제어 시스템</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@1.4.0"></script>
+    <style>
+        :root { --primary-color: #2C5F2D; --secondary-color: #97BC62; --background-color: #F7F7F7; --card-bg-color: #FFFFFF; --text-color: #333333; --border-color: #E0E0E0; --off-color: #FFDCDC; --on-color: #D4EDDA; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--background-color); color: var(--text-color); margin: 0; }
+        .container { width: 100%; max-width: 1200px; margin: auto; padding: 20px; box-sizing: border-box; }
+        .view { display: none; }
+        .card { background-color: var(--card-bg-color); border-radius: 12px; padding: 25px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid var(--border-color); }
+        h1, h2, h3, h4 { color: var(--primary-color); }
+        input, button, select { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 8px; border: 1px solid var(--border-color); box-sizing: border-box; font-size: 16px; }
+        input::placeholder { color: #aaa; }
+        button { background-color: var(--primary-color); color: white; cursor: pointer; border: none; transition: background-color 0.3s; }
+        button:hover { background-color: #224a23; }
+        button:disabled { background-color: #ccc; }
+        .auth-view-container { max-width: 800px; margin: 10vh auto; }
+        .auth-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; }
+        .greenhouse-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .greenhouse-card { cursor: pointer; transition: transform 0.2s; position: relative; }
+        .greenhouse-card:hover { transform: translateY(-5px); box-shadow: 0 6px 16px rgba(0,0,0,0.1); }
+        .delete-greenhouse-btn { position: absolute; top: 10px; right: 10px; background-color: #d9534f !important; border-radius: 50%; width: 30px; height: 30px; padding: 0; font-size: 1.2em; line-height: 30px; text-align: center; }
+        .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .detail-header h2 { margin: 0; }
+        .nav-arrow { font-size: 2em; cursor: pointer; padding: 0 15px; user-select: none; color: #ccc; }
+        .nav-arrow:hover { color: var(--primary-color); }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .sensor-widget { display: flex; align-items: center; gap: 10px; }
+        .sensor-widget .icon { font-size: 1.5em; }
+        .sensor-widget .info { text-align: left; }
+        .sensor-widget .value { font-size: 1.5em; font-weight: bold; color: var(--primary-color); }
+        .control-modes { display: flex; gap: 10px; margin-bottom: 20px; }
+        .mode-card { flex: 1; text-align: center; padding: 15px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; }
+        .mode-card.active { background-color: var(--on-color); border-color: var(--secondary-color); }
+        .mode-card.inactive { background-color: var(--off-color); border-color: #FFC0CB; }
+        .control-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .control-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid #eee; border-radius: 8px; }
+        .control-item span { flex: 1; }
+        .control-item .buttons { display: flex; align-items: center; gap: 5px; }
+        .control-item .buttons button { flex-shrink: 0; margin-left: 5px; }
+        .toggle-btn { max-width: 80px; }
+        .delete-device-btn { background-color: #d9534f !important; max-width: 40px !important; padding: 8px 0; font-size: 1.2em; line-height: 1; }
+        .status-indicator { font-weight: bold; }
+        .status-indicator.on { color: var(--primary-color); }
+        .status-indicator.off { color: #999; }
+        .toggle-btn.on { background-color: var(--secondary-color); color: var(--primary-color); }
+        .toggle-btn.off { background-color: #E0E0E0; color: #666; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); }
+        .modal-content { background-color: #fefefe; margin: 10% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 12px; }
+        .close-btn { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ddd; }
+        th { background-color: #f2f2f2; }
+        .jojo-rule { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+        .jojo-rule input, .jojo-rule select { margin-bottom: 0; }
+        .jojo-rule button { max-width: 80px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; }
+        .card-header h3 { margin: 0; }
+        .card-header .info-text { font-size: 0.9em; color: #666; }
+
+        @media (max-width: 768px) { .auth-container, .detail-grid, .control-panel { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 인증 화면 -->
+        <div id="auth-view" class="view auth-view-container">
+            <div style="text-align: center; margin-bottom: 30px;"><h1>에코팜</h1><p>당신의 농장을 스마트하게 관리하세요.</p></div>
+            <div class="auth-container">
+                <div class="card">
+                    <h2>로그인</h2>
+                    <input type="email" id="login-email" placeholder="이메일"><input type="password" id="login-password" placeholder="비밀번호"><button id="login-btn">로그인</button>
+                </div>
+                <div class="card">
+                    <h2>회원가입</h2>
+                    <input type="text" id="signup-name" placeholder="이름"><input type="email" id="signup-email" placeholder="이메일"><input type="password" id="signup-password" placeholder="비밀번호"><input type="number" id="signup-lat" placeholder="위도 (예: 36.20)"><input type="number" id="signup-lon" placeholder="경도 (예: 127.08)"><button id="signup-btn">회원가입 요청</button>
+                </div>
+            </div>
+            <div id="approval-pending-msg" class="card" style="display: none; text-align: center; background-color: #fffbe6;"><h3>가입 승인 대기 중</h3><p>회원가입 요청이 완료되었습니다. 관리자가 승인하면 로그인할 수 있습니다.</p></div>
+        </div>
+        <!-- 대시보드 화면 -->
+        <div id="dashboard-view" class="view">
+            <div class="header card"><h1>에코팜 대시보드</h1><div><span id="user-email"></span>님 <button id="admin-btn" style="display: none; margin-left: 10px; background-color: #f0ad4e;">관리자</button><button id="logout-btn" style="margin-left: 10px; background-color: #d9534f;">로그아웃</button></div></div>
+            <h2>내 온실 목록</h2><div id="greenhouse-grid" class="greenhouse-grid"></div>
+            <button id="add-greenhouse-btn">+ 새 온실 추가</button>
+        </div>
+        <!-- 상세 제어 화면 -->
+        <div id="detail-view" class="view">
+            <button id="back-to-dashboard" style="margin-bottom: 20px;"> &lt; 대시보드로 돌아가기</button>
+            <div class="detail-header">
+                <span id="prev-greenhouse-btn" class="nav-arrow">&lt;</span>
+                <h2 id="detail-greenhouse-name"></h2>
+                <span id="next-greenhouse-btn" class="nav-arrow">&gt;</span>
+            </div>
+            <div class="detail-grid">
+                <div class="card">
+                    <h3>실시간 센서 데이터</h3>
+                    <div id="sensor-data-grid" class="control-panel"></div>
+                </div>
+                <div class="card">
+                    <h3>핵심 정보 및 제어</h3>
+                    <label for="planting-date">정식일</label>
+                    <input type="date" id="planting-date">
+                    <button id="save-planting-date">정식일 저장</button>
+                    <button id="expert-mode-btn" style="background-color: #5bc0de; margin-top: 10px;">사용자 설정 모드</button>
+                    <hr style="margin: 20px 0;">
+                    <h3>제어 모드 선택</h3>
+                    <div id="control-modes" class="control-modes"></div>
+                </div>
+                <div class="card" style="grid-column: 1 / -1;">
+                    <div class="card-header">
+                        <h3 id="mollier-chart-title">몰리에르 선도</h3>
+                        <span id="mollier-chart-stage" class="info-text"></span>
+                    </div>
+                    <canvas id="mollier-chart" height="200"></canvas>
+                </div>
+                <div id="auto-mode-card" class="card" style="display:none; grid-column: 1 / -1;">
+                    <h3>자동 제어</h3>
+                    <div class="card">
+                        <h4>작동 상태</h4>
+                        <div id="auto-mode-status-panel" class="control-panel"></div>
+                    </div>
+                    <div class="card">
+                        <h4>자동 모드 종류</h4>
+                        <div class="control-item">
+                            <span>사용자 설정 모드 (OFF시 시스템 추천값 사용)</span>
+                            <button id="auto-mode-type-toggle" class="toggle-btn"></button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h4>조조가온 설정</h4>
+                        <div id="jojo-gaon-rules-list"></div>
+                        <button id="add-jojo-rule-btn" style="margin-top: 10px;">+ 조조가온 규칙 추가</button>
+                    </div>
+                </div>
+                <div id="manual-control-card" class="card" style="display:none; grid-column: 1 / -1;">
+                    <h3>수동 제어</h3>
+                    <div id="manual-control-panel" class="control-panel"></div>
+                    <button id="add-device-btn" style="margin-top: 10px;">+ 새 장치 추가</button>
+                </div>
+            </div>
+        </div>
+        <!-- 관리자 화면 -->
+        <div id="admin-view" class="view">
+            <button id="back-to-dashboard-from-admin"> &lt; 대시보드로 돌아가기</button>
+            <h2>관리자 페이지</h2>
+            <div class="card"><h3>가입 승인 대기 목록</h3><div id="pending-users-list"></div></div>
+        </div>
+        <!-- 사용자 설정 모드 화면 -->
+        <div id="expert-mode-view" class="view">
+            <button id="back-to-detail-from-expert"> &lt; 상세 화면으로 돌아가기</button>
+            <h2>사용자 설정 모드: 자동 제어 기준값</h2>
+            <div class="card">
+                <form id="expert-mode-form">
+                    <table id="expert-mode-table">
+                        <thead>
+                            <tr><th>생육 단계</th><th>구분</th><th>최저 온도 (°C)</th><th>최고 온도 (°C)</th><th>최저 VPD</th><th>최고 VPD</th><th>(참고) 최저 습도 (%)</th><th>(참고) 최고 습도 (%)</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                    <button type="submit" style="margin-top: 20px;">설정 저장</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal들 -->
+    <div id="add-device-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h3>새 제어 장치 추가</h3>
+            <form id="add-device-form">
+                <label for="new-device-key">장치 영문 ID (예: fan2)</label>
+                <input type="text" id="new-device-key" name="key" required>
+                <label for="new-device-name">장치 한글 이름 (예: 2번 팬)</label>
+                <input type="text" id="new-device-name" name="name" required>
+                <button type="submit">장치 추가</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-functions-compat.js"></script>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const firebaseConfig = {
+  apiKey: "AIzaSyBwifsxR30G5Sgk7qgVf5UPH5kbTA4Ho8I",
+  authDomain: "ecosmart-gh.firebaseapp.com",
+  projectId: "ecosmart-gh",
+  storageBucket: "ecosmart-gh.firebasestorage.app",
+  messagingSenderId: "60219185922",
+  appId: "1:60219185922:web:55bbcae30606058a7dc01b",
+  measurementId: "G-64CBK2PMSD"};
+
+            if (!firebaseConfig || !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("YOUR_")) {
+                alert("오류: index.html 파일의 firebaseConfig 객체가 올바르게 설정되지 않았습니다. 실제 Firebase 프로젝트 값으로 채워주세요!");
+                return;
+            }
+
+            firebase.initializeApp(firebaseConfig);
+            const auth = firebase.auth();
+            const db = firebase.firestore();
+            const functions = firebase.functions();
+
+            let currentGreenhouseUnsubscribe = null;
+            let mollierChart = null;
+            let currentGreenhouseInfo = {};
+
+            const defaultSetpoints = {
+                initial: { day: { temp_min: 25, temp_max: 27, vpd_min: 0.4, vpd_max: 0.6, humidity_min: 75, humidity_max: 85 }, night: { temp_min: 10, temp_max: 10, vpd_min: 0.4, vpd_max: 0.6, humidity_min: 75, humidity_max: 85 } },
+                flower_bud: { day: { temp_min: 25, temp_max: 26, vpd_min: 0.6, vpd_max: 0.8, humidity_min: 70, humidity_max: 80 }, night: { temp_min: 8, temp_max: 10, vpd_min: 0.6, vpd_max: 0.8, humidity_min: 70, humidity_max: 80 } },
+                flowering: { day: { temp_min: 18, temp_max: 22, vpd_min: 0.8, vpd_max: 1.1, humidity_min: 60, humidity_max: 75 }, night: { temp_min: 5, temp_max: 8, vpd_min: 0.8, vpd_max: 1.1, humidity_min: 60, humidity_max: 75 } },
+                fruit_growth: { day: { temp_min: 20, temp_max: 23, vpd_min: 0.7, vpd_max: 1.0, humidity_min: 65, humidity_max: 75 }, night: { temp_min: 7, temp_max: 9, vpd_min: 0.7, vpd_max: 1.0, humidity_min: 65, humidity_max: 75 } },
+                harvesting: { day: { temp_min: 20, temp_max: 23, vpd_min: 0.7, vpd_max: 1.0, humidity_min: 65, humidity_max: 75 }, night: { temp_min: 7, temp_max: 9, vpd_min: 0.2, vpd_max: 0.4, humidity_min: 70, humidity_max: 80 } }
+            };
+            const defaultDeviceKeys = ['fan', 'circulation_fan', 'mist', 'dehumidifier', 'heater'];
+            const growthStageNames = { initial: '초기(활착기)', flower_bud: '화방 출뢰기', flowering: '개화/수정기', fruit_growth: '과실 비대기', harvesting: '연속 수확기' };
+
+            const views = document.querySelectorAll('.view');
+            const loginBtn = document.getElementById('login-btn');
+            const signupBtn = document.getElementById('signup-btn');
+            const logoutBtn = document.getElementById('logout-btn');
+            const adminBtn = document.getElementById('admin-btn');
+            const backToDashboardBtn = document.getElementById('back-to-dashboard');
+            const backToDashboardFromAdminBtn = document.getElementById('back-to-dashboard-from-admin');
+            const manualControlPanel = document.getElementById('manual-control-panel');
+            const pendingUsersList = document.getElementById('pending-users-list');
+            const savePlantingDateBtn = document.getElementById('save-planting-date');
+            const expertModeBtn = document.getElementById('expert-mode-btn');
+            const backToDetailFromExpertBtn = document.getElementById('back-to-detail-from-expert');
+            const expertModeForm = document.getElementById('expert-mode-form');
+            const addDeviceBtn = document.getElementById('add-device-btn');
+            const addDeviceModal = document.getElementById('add-device-modal');
+            const addDeviceForm = document.getElementById('add-device-form');
+            const closeModalBtns = document.querySelectorAll('.close-btn');
+            const autoModeTypeToggle = document.getElementById('auto-mode-type-toggle');
+            const jojoGaonRulesList = document.getElementById('jojo-gaon-rules-list');
+            const addJojoRuleBtn = document.getElementById('add-jojo-rule-btn');
+            const addGreenhouseBtn = document.getElementById('add-greenhouse-btn');
+            const greenhouseGrid = document.getElementById('greenhouse-grid');
+            const prevGreenhouseBtn = document.getElementById('prev-greenhouse-btn');
+            const nextGreenhouseBtn = document.getElementById('next-greenhouse-btn');
+
+            const showView = (viewId) => { views.forEach(v => v.style.display = v.id === viewId ? 'block' : 'none'); };
+            const getGrowthStage = (plantingDateStr) => {
+                if (!plantingDateStr) return 'harvesting';
+                const diffDays = Math.floor((new Date() - new Date(plantingDateStr)) / 864e5);
+                if (diffDays <= 15) return 'initial';
+                if (diffDays <= 25) return 'flower_bud';
+                if (diffDays <= 40) return 'flowering';
+                if (diffDays <= 60) return 'fruit_growth';
+                return 'harvesting';
+            };
+            const calculateDewPoint = (t, rh) => { const a = 17.27; const b = 237.7; const gamma = (a * t) / (b + t) + Math.log(rh / 100.0); return (b * gamma) / (a - gamma); };
+            const calculateVPD = (t, rh) => { const svp = 0.6108 * Math.exp((17.27 * t) / (t + 237.3)); return svp * (1 - rh / 100); };
+            const calculateHumidityFromVPD = (t, vpd) => {
+                const svp = 0.6108 * Math.exp((17.27 * t) / (t + 237.3));
+                if (svp <= vpd) return 0;
+                return 100 * (1 - vpd / svp);
+            };
+            
+            auth.onAuthStateChanged(async (user) => {
+                if (user) {
+                    const userDoc = await db.collection('users').doc(user.uid).get();
+                    if (!userDoc.exists || userDoc.data().status !== 'approved') {
+                        if (currentGreenhouseUnsubscribe) currentGreenhouseUnsubscribe();
+                        await auth.signOut();
+                        showView('auth-view');
+                        if(userDoc.exists && userDoc.data().status === 'pending') {
+                            document.getElementById('approval-pending-msg').style.display = 'block';
+                        }
+                    } else {
+                        document.getElementById('user-email').textContent = user.email;
+                        document.getElementById('admin-btn').style.display = userDoc.data().role === 'admin' ? 'inline-block' : 'none';
+                        loadDashboard(user.uid);
+                        showView('dashboard-view');
+                    }
+                } else {
+                    if (currentGreenhouseUnsubscribe) currentGreenhouseUnsubscribe();
+                    showView('auth-view');
+                }
+            });
+
+            loginBtn.addEventListener('click', async () => {
+                const email = document.getElementById('login-email').value;
+                const password = document.getElementById('login-password').value;
+                try { await auth.signInWithEmailAndPassword(email, password); } 
+                catch (error) { alert('로그인 실패: ' + error.message); }
+            });
+
+            signupBtn.addEventListener('click', async (e) => {
+                e.target.disabled = true; e.target.textContent = '처리 중...';
+                const name = document.getElementById('signup-name').value;
+                const email = document.getElementById('signup-email').value;
+                const password = document.getElementById('signup-password').value;
+                const lat = document.getElementById('signup-lat').value;
+                const lon = document.getElementById('signup-lon').value;
+                if (!name || !email || !password || !lat || !lon) {
+                    alert('모든 필드를 입력해주세요.');
+                    e.target.disabled = false; e.target.textContent = '회원가입 요청';
+                    return;
+                }
+                try {
+                    const registerUser = functions.httpsCallable('registerUser');
+                    const result = await registerUser({ name, email, password, lat, lon });
+                    if (result.data.userStatus === 'approved') {
+                        alert('관리자 계정으로 회원가입이 완료되었습니다. 자동으로 로그인됩니다.');
+                        await auth.signInWithEmailAndPassword(email, password);
+                    } else {
+                        alert('회원가입 요청이 완료되었습니다. 관리자 승인을 기다려주세요.');
+                        document.getElementById('approval-pending-msg').style.display = 'block';
+                    }
+                } catch (error) {
+                    alert('회원가입 실패: ' + error.message);
+                } finally {
+                    e.target.disabled = false; e.target.textContent = '회원가입 요청';
+                }
+            });
+
+            logoutBtn.addEventListener('click', () => auth.signOut());
+            adminBtn.addEventListener('click', () => { loadAdminPage(); showView('admin-view'); });
+            
+            backToDashboardBtn.addEventListener('click', () => {
+                if (currentGreenhouseUnsubscribe) currentGreenhouseUnsubscribe();
+                showView('dashboard-view');
+            });
+            
+            backToDashboardFromAdminBtn.addEventListener('click', () => showView('dashboard-view'));
+
+            manualControlPanel.addEventListener('click', (e) => {
+                const docRef = db.collection('users').doc(currentGreenhouseInfo.userId).collection('greenhouses').doc(currentGreenhouseInfo.greenhouseId);
+                if (e.target.classList.contains('toggle-btn')) {
+                    const device = e.target.dataset.device;
+                    db.runTransaction(transaction => {
+                        return transaction.get(docRef).then(doc => {
+                            if (!doc.exists) throw "Document does not exist!";
+                            const manualSettings = doc.data().controlState.manualSettings || {};
+                            const currentState = manualSettings[device] || false;
+                            transaction.update(docRef, { [`controlState.manualSettings.${device}`]: !currentState });
+                        });
+                    }).catch(error => console.error("Transaction failed: ", error));
+                } else if (e.target.classList.contains('delete-device-btn')) {
+                    const deviceKey = e.target.dataset.device;
+                    if (confirm(`'${currentGreenhouseInfo.data.devices[deviceKey]}' 장치를 정말 삭제하시겠습니까?`)) {
+                        const newDevices = { ...currentGreenhouseInfo.data.devices };
+                        delete newDevices[deviceKey];
+                        docRef.update({ devices: newDevices });
+                    }
+                }
+            });
+            
+            pendingUsersList.addEventListener('click', async (e) => {
+                const button = e.target.closest('button');
+                if (!button) return;
+                const uid = button.dataset.uid;
+                if (!uid) return;
+                button.disabled = true;
+                try {
+                    if (button.classList.contains('approve-btn')) {
+                        await db.collection('users').doc(uid).update({ status: 'approved' });
+                        alert('사용자를 승인했습니다.');
+                    } else if (button.classList.contains('reject-btn')) {
+                        await db.collection('users').doc(uid).update({ status: 'rejected' });
+                        alert('사용자를 거절했습니다.');
+                    }
+                    loadAdminPage();
+                } catch (error) {
+                    alert('작업에 실패했습니다: ' + error.message);
+                    button.disabled = false;
+                }
+            });
+            
+            closeModalBtns.forEach(btn => btn.addEventListener('click', (e) => {
+                e.target.closest('.modal').style.display = 'none';
+            }));
+
+            window.addEventListener('click', (event) => { 
+                if (event.target.classList.contains('modal')) {
+                    event.target.style.display = 'none';
+                }
+            });
+            
+            savePlantingDateBtn.addEventListener('click', () => {
+                const newDate = document.getElementById('planting-date').value;
+                if (!newDate) { alert('날짜를 선택해주세요.'); return; }
+                db.collection('users').doc(currentGreenhouseInfo.userId).collection('greenhouses').doc(currentGreenhouseInfo.greenhouseId)
+                  .update({ plantingDate: newDate })
+                  .then(() => alert('정식일이 저장되었습니다.'))
+                  .catch(error => alert('저장 실패: ' + error.message));
+            });
+            
+            addDeviceBtn.addEventListener('click', () => addDeviceModal.style.display = 'block');
+            
+            addDeviceForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const key = document.getElementById('new-device-key').value;
+                const name = document.getElementById('new-device-name').value;
+                if (!key.match(/^[a-zA-Z0-9_]+$/)) {
+                    alert('장치 영문 ID는 알파벳, 숫자, 밑줄(_)만 사용할 수 있습니다.');
+                    return;
+                }
+                const docRef = db.collection('users').doc(currentGreenhouseInfo.userId).collection('greenhouses').doc(currentGreenhouseInfo.greenhouseId);
+                const newDevices = { ...currentGreenhouseInfo.data.devices, [key]: name };
+                docRef.update({ devices: newDevices })
+                    .then(() => { addDeviceModal.style.display = 'none'; e.target.reset(); })
+                    .catch(error => alert('장치 추가 실패: ' + error.message));
+            });
+
+            expertModeBtn.addEventListener('click', () => {
+                loadExpertMode();
+                showView('expert-mode-view');
+            });
+
+            backToDetailFromExpertBtn.addEventListener('click', () => showView('detail-view'));
+
+            expertModeForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const newExpertSettings = {};
+                for (let [key, value] of formData.entries()) {
+                    const [stage, dayNight, type] = key.split('-');
+                    if (!newExpertSettings[stage]) newExpertSettings[stage] = { day: {}, night: {} };
+                    if (value) {
+                        newExpertSettings[stage][dayNight][type] = parseFloat(value);
+                    }
+                }
+                
+                Object.keys(newExpertSettings).forEach(stage => {
+                    Object.keys(newExpertSettings[stage]).forEach(dayNight => {
+                        const s = newExpertSettings[stage][dayNight];
+                        if (s.temp_min && s.temp_max && s.vpd_min && s.vpd_max) {
+                            s.humidity_min = calculateHumidityFromVPD(s.temp_max, s.vpd_max);
+                            s.humidity_max = calculateHumidityFromVPD(s.temp_min, s.vpd_min);
+                        }
+                    });
+                });
+
+                db.collection('users').doc(currentGreenhouseInfo.userId).collection('greenhouses').doc(currentGreenhouseInfo.greenhouseId)
+                  .update({ expertSettings: newExpertSettings })
+                  .then(() => { alert('사용자 설정이 저장되었습니다.'); showView('detail-view'); })
+                  .catch(error => alert('저장 실패: ' + error.message));
+            });
+
+            autoModeTypeToggle.addEventListener('click', (e) => {
+                const docRef = db.collection('users').doc(currentGreenhouseInfo.userId).collection('greenhouses').doc(currentGreenhouseInfo.greenhouseId);
+                const currentStatus = e.target.classList.contains('on');
+                docRef.update({ 'controlState.useExpertSettings': !currentStatus });
+            });
+
+            addJojoRuleBtn.addEventListener('click', () => {
+                const docRef = db.collection('users').doc(currentGreenhouseInfo.userId).collection('greenhouses').doc(currentGreenhouseInfo.greenhouseId);
+                const newRule = { id: Date.now().toString(), timeBeforeSunrise: 2, targetTemp: 15 };
+                docRef.update({ 'controlState.jojoGaonRules': firebase.firestore.FieldValue.arrayUnion(newRule) });
+            });
+
+            jojoGaonRulesList.addEventListener('click', (e) => {
+                const docRef = db.collection('users').doc(currentGreenhouseInfo.userId).collection('greenhouses').doc(currentGreenhouseInfo.greenhouseId);
+                const ruleId = e.target.dataset.id;
+                if (!ruleId) return;
+
+                if (e.target.classList.contains('delete-jojo-rule-btn')) {
+                    const updatedRules = currentGreenhouseInfo.data.controlState.jojoGaonRules.filter(r => r.id !== ruleId);
+                    docRef.update({ 'controlState.jojoGaonRules': updatedRules });
+                } else if (e.target.classList.contains('save-jojo-rule-btn')) {
+                    const ruleContainer = e.target.closest('.jojo-rule');
+                    const time = ruleContainer.querySelector('select').value;
+                    const temp = ruleContainer.querySelector('input').value;
+                    const updatedRules = currentGreenhouseInfo.data.controlState.jojoGaonRules.map(r => {
+                        if (r.id === ruleId) {
+                            return { ...r, timeBeforeSunrise: parseInt(time), targetTemp: parseFloat(temp) };
+                        }
+                        return r;
+                    });
+                    docRef.update({ 'controlState.jojoGaonRules': updatedRules }).then(() => alert('저장되었습니다.'));
+                }
+            });
+
+            addGreenhouseBtn.addEventListener('click', async () => {
+                const name = prompt("새 온실의 이름을 입력하세요:", `온실 ${currentGreenhouseInfo.count + 1}`);
+                if (name) {
+                    const userId = auth.currentUser.uid;
+                    const newGreenhouseRef = db.collection('users').doc(userId).collection('greenhouses').doc();
+                    await newGreenhouseRef.set({
+                        name: name,
+                        plantingDate: new Date().toISOString().split('T')[0],
+                        sensorData: { temp: 25, rootTemp: 22, humidity: 60, dewPoint: 15.6, vpd: 1.17, co2: 400, isDay: true },
+                        controlState: { activeMode: 'manual', manualSettings: {}, useExpertSettings: false, jojoGaonRules: [] },
+                        devices: { fan: '팬', circulation_fan: '순환팬', mist: '미스트', dehumidifier: '제습기', heater: '난방기' }
+                    });
+                }
+            });
+
+            greenhouseGrid.addEventListener('click', (e) => {
+                const card = e.target.closest('.greenhouse-card');
+                if (card) {
+                    const greenhouseId = card.dataset.id;
+                    const userId = auth.currentUser.uid;
+                    if (e.target.classList.contains('delete-greenhouse-btn')) {
+                        e.stopPropagation();
+                        if (confirm(`'${card.querySelector('h3').textContent}' 온실을 정말 삭제하시겠습니까?`)) {
+                            db.collection('users').doc(userId).collection('greenhouses').doc(greenhouseId).delete();
+                        }
+                    } else {
+                        showDetailView(userId, greenhouseId);
+                    }
+                }
+            });
+
+            prevGreenhouseBtn.addEventListener('click', () => {
+                const currentIndex = currentGreenhouseInfo.list.findIndex(g => g.id === currentGreenhouseInfo.greenhouseId);
+                const prevIndex = (currentIndex - 1 + currentGreenhouseInfo.list.length) % currentGreenhouseInfo.list.length;
+                showDetailView(auth.currentUser.uid, currentGreenhouseInfo.list[prevIndex].id);
+            });
+
+            nextGreenhouseBtn.addEventListener('click', () => {
+                const currentIndex = currentGreenhouseInfo.list.findIndex(g => g.id === currentGreenhouseInfo.greenhouseId);
+                const nextIndex = (currentIndex + 1) % currentGreenhouseInfo.list.length;
+                showDetailView(auth.currentUser.uid, currentGreenhouseInfo.list[nextIndex].id);
+            });
+
+            function loadDashboard(userId) {
+                db.collection('users').doc(userId).collection('greenhouses').onSnapshot(snapshot => {
+                    greenhouseGrid.innerHTML = '';
+                    currentGreenhouseInfo.count = snapshot.size;
+                    const greenhouseList = [];
+                    snapshot.forEach(doc => {
+                        greenhouseList.push({ id: doc.id, ...doc.data() });
+                    });
+                    currentGreenhouseInfo.list = greenhouseList;
+
+                    greenhouseList.forEach(greenhouse => {
+                        const card = document.createElement('div');
+                        card.className = 'greenhouse-card card';
+                        card.dataset.id = greenhouse.id;
+                        card.innerHTML = `
+                            <button class="delete-greenhouse-btn">&times;</button>
+                            <h3>${greenhouse.name}</h3>
+                            <p>🌡️ 실내온도: ${greenhouse.sensorData?.temp?.toFixed(1) ?? 'N/A'} °C</p>
+                            <p>💧 상대습도: ${greenhouse.sensorData?.humidity?.toFixed(1) ?? 'N/A'} %</p>
+                            <p>💨 이슬점: ${greenhouse.sensorData?.dewPoint?.toFixed(1) ?? 'N/A'} °C</p>
+                            <p>🏭 CO₂: ${greenhouse.sensorData?.co2?.toFixed(0) ?? 'N/A'} ppm</p>
+                        `;
+                        greenhouseGrid.appendChild(card);
+                    });
+                });
+            }
+
+            function showDetailView(userId, greenhouseId) {
+                if (currentGreenhouseUnsubscribe) currentGreenhouseUnsubscribe();
+                currentGreenhouseInfo.userId = userId;
+                currentGreenhouseInfo.greenhouseId = greenhouseId;
+                showView('detail-view');
+                
+                const greenhouseNameEl = document.getElementById('detail-greenhouse-name');
+                greenhouseNameEl.dataset.id = greenhouseId;
+                currentGreenhouseUnsubscribe = db.collection('users').doc(userId).collection('greenhouses').doc(greenhouseId)
+                    .onSnapshot(doc => {
+                        if (!doc.exists) return;
+                        const data = doc.data();
+
+                        if (!data.devices) {
+                            doc.ref.update({ devices: { fan: '팬', circulation_fan: '순환팬', mist: '미스트', dehumidifier: '제습기', heater: '난방기' } });
+                            return;
+                        }
+
+                        currentGreenhouseInfo.data = data;
+                        greenhouseNameEl.textContent = data.name;
+                        renderSensorData(data.sensorData);
+                        renderMollierChart(data);
+                        renderControlModes(userId, greenhouseId, data.controlState, data.devices);
+                        document.getElementById('planting-date').value = data.plantingDate || '';
+                    });
+            }
+
+            function renderSensorData(sensorData = {}) {
+                const grid = document.getElementById('sensor-data-grid');
+                const temp = sensorData.temp;
+                const humidity = sensorData.humidity;
+                const dewPoint = (temp !== undefined && humidity !== undefined) ? calculateDewPoint(temp, humidity) : 'N/A';
+                const vpd = (temp !== undefined && humidity !== undefined) ? calculateVPD(temp, humidity) : 'N/A';
+
+                grid.innerHTML = `
+                    <div class="sensor-widget"><span class="icon">🌡️</span><div class="info"><span>실내온도</span><div class="value">${Math.round(temp) ?? 'N/A'} °C</div></div></div>
+                    <div class="sensor-widget"><span class="icon">🌱</span><div class="info"><span>근권온도</span><div class="value">${Math.round(sensorData.rootTemp) ?? 'N/A'} °C</div></div></div>
+                    <div class="sensor-widget"><span class="icon">💧</span><div class="info"><span>상대습도</span><div class="value">${Math.round(humidity) ?? 'N/A'} %</div></div></div>
+                    <div class="sensor-widget"><span class="icon">💨</span><div class="info"><span>이슬점</span><div class="value">${dewPoint !== 'N/A' ? Math.round(dewPoint) : 'N/A'} °C</div></div></div>
+                    <div class="sensor-widget"><span class="icon">🌬️</span><div class="info"><span>수분부족량</span><div class="value">${vpd !== 'N/A' ? vpd.toFixed(2) : 'N/A'}</div></div></div>
+                    <div class="sensor-widget"><span class="icon">🏭</span><div class="info"><span>CO₂</span><div class="value">${Math.round(sensorData.co2) ?? 'N/A'} ppm</div></div></div>
+                `;
+            }
+
+            function renderMollierChart(greenhouseData = {}) {
+                const chartTitle = document.getElementById('mollier-chart-title');
+                const chartStage = document.getElementById('mollier-chart-stage');
+                const ctx = document.getElementById('mollier-chart').getContext('2d');
+                const growthStage = getGrowthStage(greenhouseData.plantingDate);
+                const isDay = greenhouseData.sensorData?.isDay;
+                const setpoints = (greenhouseData.controlState?.useExpertSettings && greenhouseData.expertSettings && Object.keys(greenhouseData.expertSettings).length > 0) ? greenhouseData.expertSettings : defaultSetpoints;
+                const optimalZone = setpoints[growthStage]?.[isDay ? 'day' : 'night'];
+                
+                chartTitle.textContent = `몰리에르 선도 (${isDay ? '주간 ☀️' : '야간 🌙'})`;
+                chartStage.textContent = `현재 생육 단계: ${growthStageNames[growthStage]}`;
+
+                if (mollierChart) mollierChart.destroy();
+                mollierChart = new Chart(ctx, {
+                    type: 'scatter',
+                    data: { datasets: [{ label: '현재 상태', data: [{ x: greenhouseData.sensorData?.temp ?? 0, y: greenhouseData.sensorData?.humidity ?? 0 }], backgroundColor: 'rgba(255, 99, 132, 1)', pointRadius: 10, z: 10 }] },
+                    options: { 
+                        aspectRatio: 2.39,
+                        scales: { 
+                            x: { title: { display: true, text: '온도 (°C)' }, min: 0, max: 45 }, 
+                            y: { title: { display: true, text: '상대습도 (%)' }, min: 20, max: 105 } 
+                        }, 
+                        plugins: { 
+                            annotation: { 
+                                annotations: { 
+                                    box1: { 
+                                        type: 'box', 
+                                        xMin: optimalZone?.temp_min, 
+                                        xMax: optimalZone?.temp_max, 
+                                        yMin: optimalZone?.humidity_min, 
+                                        yMax: optimalZone?.humidity_max, 
+                                        backgroundColor: 'rgba(44, 95, 45, 0.25)', 
+                                        borderColor: 'rgba(44, 95, 45, 0.5)', 
+                                        borderWidth: 1 
+                                    } 
+                                } 
+                            } 
+                        } 
+                    }
+                });
+            }
+
+            function renderControlModes(userId, greenhouseId, controlState = {}, devices = {}) {
+                const modesContainer = document.getElementById('control-modes');
+                const activeMode = controlState.activeMode || 'manual';
+                const modes = ['auto', 'manual'];
+                modesContainer.innerHTML = '';
+                modes.forEach(mode => {
+                    const modeCard = document.createElement('div');
+                    modeCard.className = `mode-card ${activeMode === mode ? 'active' : 'inactive'}`;
+                    modeCard.textContent = {auto: '자동 모드', manual: '수동 모드'}[mode];
+                    modeCard.onclick = () => db.collection('users').doc(userId).collection('greenhouses').doc(greenhouseId).update({ 'controlState.activeMode': mode });
+                    modesContainer.appendChild(modeCard);
+                });
+                document.getElementById('manual-control-card').style.display = activeMode === 'manual' ? 'block' : 'none';
+                document.getElementById('auto-mode-card').style.display = activeMode === 'auto' ? 'block' : 'none';
+                if(activeMode === 'manual') renderManualControls(controlState.manualSettings, devices);
+                if(activeMode === 'auto') {
+                    renderAutoModeStatus(controlState.manualSettings, devices);
+                    renderJojoGaonRules(controlState.jojoGaonRules);
+                    const useExpert = controlState.useExpertSettings || false;
+                    autoModeTypeToggle.className = `toggle-btn ${useExpert ? 'on' : 'off'}`;
+                    autoModeTypeToggle.textContent = useExpert ? 'ON' : 'OFF';
+                }
+            }
+
+            function renderManualControls(manualSettings = {}, devices = {}) {
+                const panel = document.getElementById('manual-control-panel');
+                panel.innerHTML = '';
+                
+                const sortedDevices = Object.entries(devices).sort(([keyA], [keyB]) => {
+                    const indexA = defaultDeviceKeys.indexOf(keyA);
+                    const indexB = defaultDeviceKeys.indexOf(keyB);
+                    if (indexA > -1 && indexB > -1) return indexA - indexB;
+                    if (indexA > -1) return -1;
+                    if (indexB > -1) return 1;
+                    return keyA.localeCompare(keyB);
+                });
+
+                sortedDevices.forEach(([key, name]) => {
+                     const controlItem = document.createElement('div');
+                     controlItem.className = 'control-item';
+                     const deleteButton = !defaultDeviceKeys.includes(key) ? `<button class="delete-device-btn" data-device="${key}" title="장치 삭제">&times;</button>` : '';
+                     controlItem.innerHTML = `<span>${name}</span>
+                        <div class="buttons">
+                            <button class="toggle-btn ${manualSettings[key] ? 'on' : 'off'}" data-device="${key}">${manualSettings[key] ? 'ON' : 'OFF'}</button>
+                            ${deleteButton}
+                        </div>`;
+                     panel.appendChild(controlItem);
+                });
+            }
+
+            function renderAutoModeStatus(manualSettings = {}, devices = {}) {
+                const panel = document.getElementById('auto-mode-status-panel');
+                panel.innerHTML = '';
+                const sortedDevices = Object.entries(devices).sort(([keyA], [keyB]) => {
+                    const indexA = defaultDeviceKeys.indexOf(keyA);
+                    const indexB = defaultDeviceKeys.indexOf(keyB);
+                    if (indexA > -1 && indexB > -1) return indexA - indexB;
+                    if (indexA > -1) return -1;
+                    if (indexB > -1) return 1;
+                    return keyA.localeCompare(keyB);
+                });
+                sortedDevices.forEach(([key, name]) => {
+                    const statusItem = document.createElement('div');
+                    statusItem.className = 'control-item';
+                    const status = manualSettings[key] ? 'ON' : 'OFF';
+                    statusItem.innerHTML = `<span>${name}</span><span class="status-indicator ${status.toLowerCase()}">${status}</span>`;
+                    panel.appendChild(statusItem);
+                });
+            }
+
+            function renderJojoGaonRules(rules = []) {
+                jojoGaonRulesList.innerHTML = '';
+                if (!rules || rules.length === 0) {
+                    jojoGaonRulesList.innerHTML = '<p>설정된 조조가온 규칙이 없습니다.</p>';
+                    return;
+                }
+                rules.forEach(rule => {
+                    const ruleEl = document.createElement('div');
+                    ruleEl.className = 'jojo-rule';
+                    ruleEl.innerHTML = `
+                        <span>시작 시간:</span>
+                        <select>
+                            <option value="1" ${rule.timeBeforeSunrise === 1 ? 'selected' : ''}>일출 1시간 전</option>
+                            <option value="2" ${rule.timeBeforeSunrise === 2 ? 'selected' : ''}>일출 2시간 전</option>
+                            <option value="3" ${rule.timeBeforeSunrise === 3 ? 'selected' : ''}>일출 3시간 전</option>
+                        </select>
+                        <span>목표 온도:</span>
+                        <input type="number" value="${rule.targetTemp}" style="width: 80px;">
+                        <span>°C</span>
+                        <button class="save-jojo-rule-btn" data-id="${rule.id}">저장</button>
+                        <button class="delete-jojo-rule-btn" data-id="${rule.id}" style="background-color:#d9534f;">삭제</button>
+                    `;
+                    jojoGaonRulesList.appendChild(ruleEl);
+                });
+            }
+            
+            async function loadAdminPage() {
+                const listEl = document.getElementById('pending-users-list');
+                listEl.innerHTML = '로딩 중...';
+                try {
+                    const snapshot = await db.collection('users').where('status', '==', 'pending').get();
+                    listEl.innerHTML = snapshot.empty ? '<p>승인을 기다리는 사용자가 없습니다.</p>' : '';
+                    snapshot.forEach(doc => {
+                        const user = doc.data();
+                        const userEl = document.createElement('div');
+                        userEl.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding: 10px; border-bottom: 1px solid #eee;';
+                        userEl.innerHTML = `<div><strong>${user.name}</strong><br><small>${user.email}</small></div><div><button class="approve-btn" data-uid="${doc.id}" style="margin-right: 5px;">승인</button><button class="reject-btn" data-uid="${doc.id}" style="background-color: #d9534f;">거절</button></div>`;
+                        listEl.appendChild(userEl);
+                    });
+                } catch (error) {
+                    console.error("Error loading pending users:", error);
+                    listEl.innerHTML = '<p>사용자 목록을 불러오는 데 실패했습니다.</p>';
+                }
+            }
+
+            function loadExpertMode() {
+                const tableBody = document.querySelector('#expert-mode-table tbody');
+                tableBody.innerHTML = '';
+                const expertSettings = currentGreenhouseInfo.data?.expertSettings || {};
+                const stages = { initial: '초기(활착기)', flower_bud: '화방 출뢰기', flowering: '개화/수정기', fruit_growth: '과실 비대기', harvesting: '연속 수확기' };
+                Object.entries(stages).forEach(([stageKey, stageName]) => {
+                    ['day', 'night'].forEach(dayNight => {
+                        const row = document.createElement('tr');
+                        row.dataset.stage = stageKey;
+                        row.dataset.dayNight = dayNight;
+
+                        const temp_min_user = expertSettings[stageKey]?.[dayNight]?.temp_min;
+                        const temp_max_user = expertSettings[stageKey]?.[dayNight]?.temp_max;
+                        const vpd_min_user = expertSettings[stageKey]?.[dayNight]?.vpd_min;
+                        const vpd_max_user = expertSettings[stageKey]?.[dayNight]?.vpd_max;
+                        
+                        const temp_min_default = defaultSetpoints[stageKey]?.[dayNight]?.temp_min;
+                        const temp_max_default = defaultSetpoints[stageKey]?.[dayNight]?.temp_max;
+                        const vpd_min_default = defaultSetpoints[stageKey]?.[dayNight]?.vpd_min;
+                        const vpd_max_default = defaultSetpoints[stageKey]?.[dayNight]?.vpd_max;
+
+                        row.innerHTML = `
+                            <td>${stageName}</td>
+                            <td>${dayNight === 'day' ? '주간 ☀️' : '야간 🌙'}</td>
+                            <td><input type="number" step="0.1" name="${stageKey}-${dayNight}-temp_min" value="${temp_min_user ?? ''}" placeholder="${temp_min_default}" required></td>
+                            <td><input type="number" step="0.1" name="${stageKey}-${dayNight}-temp_max" value="${temp_max_user ?? ''}" placeholder="${temp_max_default}" required></td>
+                            <td><input type="number" step="0.1" name="${stageKey}-${dayNight}-vpd_min" value="${vpd_min_user ?? ''}" placeholder="${vpd_min_default}" required></td>
+                            <td><input type="number" step="0.1" name="${stageKey}-${dayNight}-vpd_max" value="${vpd_max_user ?? ''}" placeholder="${vpd_max_default}" required></td>
+                            <td class="calculated-humidity-min"></td>
+                            <td class="calculated-humidity-max"></td>
+                        `;
+                        tableBody.appendChild(row);
+                    });
+                });
+                updateCalculatedHumidity();
+            }
+
+            expertModeForm.addEventListener('input', updateCalculatedHumidity);
+
+            function updateCalculatedHumidity() {
+                const rows = document.querySelectorAll('#expert-mode-table tbody tr');
+                rows.forEach(row => {
+                    const temp_min_input = row.querySelector('input[name*="temp_min"]');
+                    const temp_max_input = row.querySelector('input[name*="temp_max"]');
+                    const vpd_min_input = row.querySelector('input[name*="vpd_min"]');
+                    const vpd_max_input = row.querySelector('input[name*="vpd_max"]');
+                    const humidityMinCell = row.querySelector('.calculated-humidity-min');
+                    const humidityMaxCell = row.querySelector('.calculated-humidity-max');
+
+                    const temp_min = parseFloat(temp_min_input.value) || parseFloat(temp_min_input.placeholder);
+                    const temp_max = parseFloat(temp_max_input.value) || parseFloat(temp_max_input.placeholder);
+                    const vpd_min = parseFloat(vpd_min_input.value) || parseFloat(vpd_min_input.placeholder);
+                    const vpd_max = parseFloat(vpd_max_input.value) || parseFloat(vpd_max_input.placeholder);
+
+                    if (!isNaN(temp_min) && !isNaN(temp_max) && !isNaN(vpd_min) && !isNaN(vpd_max)) {
+                        const humidity_min = calculateHumidityFromVPD(temp_max, vpd_max);
+                        const humidity_max = calculateHumidityFromVPD(temp_min, vpd_min);
+                        humidityMinCell.textContent = `${humidity_min.toFixed(0)} %`;
+                        humidityMaxCell.textContent = `${humidity_max.toFixed(0)} %`;
+                    } else {
+                        humidityMinCell.textContent = '';
+                        humidityMaxCell.textContent = '';
+                    }
+                });
+            }
+
+            showView('auth-view');
+        });
+    </script>
+</body>
+</html>
